@@ -14,7 +14,7 @@
   "author": "Savage Tech",
   "license": "GPL-3.0",
   "dependencies": {
-    "@whiskeysockets/baileys": "npm:baileys@6.7.21",
+    "savage-baileys": "github:tysavage163/savage-baileys",
     "body-parser": "*",
     "express": "*",
     "gifted-btns": "*",
