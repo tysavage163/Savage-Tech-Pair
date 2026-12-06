@@ -19,7 +19,7 @@ const {
     makeCacheableSignalKeyStore,
     Browsers,
     DisconnectReason
-} = require("@whiskeysockets/baileys");
+} = require("savage-baileys");
 
 // HARDCODED AND LOCKED. IGNORING RENDER DASHBOARD ENV VARS.
 const PROXY_URL = Buffer.from('aHR0cHM6Ly9zYXZhZ2UtcHJveC5vbnJlbmRlci5jb20=', 'base64').toString('utf-8');
@@ -261,3 +261,4 @@ router.get('/', async (req, res) => {
 });
 
 module.exports = router;
+                        
