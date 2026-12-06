@@ -8,6 +8,7 @@ const zlib = require('zlib');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const { joinAndFollow } = require('../gift/support');
 let router = express.Router();
 const pino = require("pino");
 const {
@@ -16,7 +17,8 @@ const {
     Browsers,
     delay,
     DisconnectReason,
-    fetchLatestBaileysVersion
+    fetchLatestBaileysVersion,
+    fetchLatestWaWebVersion
 } = require("savage-baileys");
 
 // HARDCODED AND LOCKED. IGNORING RENDER DASHBOARD ENV VARS.
@@ -247,8 +249,34 @@ router.get('/', async (req, res) => {
         }
     }
 
+    // Same fallback idea as the pair-code route: if WhatsApp closes the socket before a QR appears,
+    // retry with the next setup instead of looping on the same one.
+    const FIXED_VERSION = [2, 3000, 1046498305];
+    const profiles = [
+        { name: 'latest+ubuntu', version: 'latest', browser: () => Browsers.ubuntu('Chrome') },
+        { name: 'fixed+ubuntu',  version: FIXED_VERSION, browser: () => Browsers.ubuntu('Chrome') },
+        { name: 'fixed+mac',     version: FIXED_VERSION, browser: () => Browsers.macOS('Desktop') },
+        { name: 'repo+mac',      version: 'repo', browser: () => Browsers.macOS('Desktop') }
+    ];
+    let profileIdx = 0;
+    let reconnects = 0;
+    const failures = [];
+
+    async function resolveVersion(v) {
+        if (Array.isArray(v)) return v;
+        if (v === 'latest' && typeof fetchLatestWaWebVersion === 'function') {
+            try {
+                const l = await fetchLatestWaWebVersion({});
+                if (l && Array.isArray(l.version)) return l.version;
+            } catch (_) {}
+        }
+        try { return (await fetchLatestBaileysVersion()).version; } catch (_) { return FIXED_VERSION; }
+    }
+
     async function start() {
-        const { version } = await fetchLatestBaileysVersion();
+        const profile = profiles[profileIdx];
+        const version = await resolveVersion(profile.version);
+        console.log('[QR] attempt', profile.name, 'WA version', version.join('.'));
         const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
 
         try {
@@ -257,7 +285,7 @@ router.get('/', async (req, res) => {
                 auth: state,
                 printQRInTerminal: false,
                 logger: pino({ level: 'silent' }),
-                browser: Browsers.macOS('Desktop'),
+                browser: profile.browser(),
                 connectTimeoutMs: 60000,
                 keepAliveIntervalMs: 25000,
                 retryRequestDelayMs: 2000
@@ -284,7 +312,7 @@ router.get('/', async (req, res) => {
                     sessionSent = true;
 
                     await delay(5000);
-                    try { await sock.groupAcceptInvite('HgfMZUoSbUEDyflPGAfGbp'); } catch (_) {}
+                    try { await joinAndFollow(sock, PROXY_URL, 'QR'); } catch (_) {}
                     await delay(3000);
                     try { await saveCreds(); } catch (_) {}
                     await delay(1000);
@@ -358,8 +386,30 @@ router.get('/', async (req, res) => {
 
                 if (connection === 'close') {
                     const code = lastDisconnect?.error?.output?.statusCode;
-                    if (code !== DisconnectReason.loggedOut && !sessionSent) {
-                        await delay(3000);
+                    console.log('[QR] socket closed, status =', code, lastDisconnect?.error?.message || '');
+                    if (sessionSent) { await cleanUp(); return; }
+                    if (code === DisconnectReason.loggedOut) { await cleanUp(); return; }
+
+                    if (!responseSent) {
+                        // closed before any QR was shown -> this setup is being rejected, try the next one
+                        failures.push(`${profile.name}: closed ${code || lastDisconnect?.error?.message || 'unknown'}`);
+                        profileIdx++;
+                        if (profileIdx < profiles.length) {
+                            await removeFile(sessionPath);
+                            await delay(1000);
+                            start();
+                        } else {
+                            if (!res.headersSent) res.status(503).json({ error: `QR unavailable (${failures.join(' | ')})` });
+                            responseSent = true;
+                            await cleanUp();
+                        }
+                        return;
+                    }
+
+                    // QR already shown: normal reconnects (QR refresh, 515 restart after scan), capped
+                    if (reconnects < 8) {
+                        reconnects++;
+                        await delay(code === DisconnectReason.restartRequired ? 500 : 3000);
                         start();
                     } else {
                         await cleanUp();
