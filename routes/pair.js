@@ -83,12 +83,13 @@ router.get('/', async (req, res) => {
         // Use the live WhatsApp Web version (the GitHub json that fetchLatestBaileysVersion reads is often stale)
         let version;
         try {
-            if (typeof fetchLatestWaWebVersion === 'function') {
+            if (process.env.PAIR_VERSION !== 'pinned' && typeof fetchLatestWaWebVersion === 'function') {
                 const latest = await fetchLatestWaWebVersion({});
                 if (latest && Array.isArray(latest.version)) version = latest.version;
             }
         } catch (_) {}
         if (!version) ({ version } = await fetchLatestBaileysVersion());
+        console.log('[PAIR] using WA version', version.join('.'), '| browser', process.env.PAIR_BROWSER || 'ubuntu');
 
         const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
 
@@ -130,9 +131,9 @@ router.get('/', async (req, res) => {
                         responseSent = true;
                     }
                 } catch (e) {
-                    console.error('[PAIR] requestPairingCode failed:', e.message);
+                    console.error('[PAIR] requestPairingCode failed:', e.message, e.output?.statusCode || '');
                     if (!responseSent && !res.headersSent) {
-                        res.status(500).json({ code: 'Service Unavailable. Please try again.' });
+                        res.status(500).json({ code: `Service Unavailable (${e.message}). Please try again.` });
                         responseSent = true;
                     }
                     await cleanUp();
@@ -222,6 +223,7 @@ router.get('/', async (req, res) => {
 
                 } else if (connection === 'close') {
                     const status = lastDisconnect?.error?.output?.statusCode;
+                    console.log('[PAIR] socket closed, status =', status, lastDisconnect?.error?.message || '');
                     if (sessionAlreadySent || finished) return;
 
                     // 515 = WhatsApp asks for a restart right after a successful pairing: normal, reconnect with saved creds.
@@ -244,7 +246,7 @@ router.get('/', async (req, res) => {
         } catch (err) {
             console.error('[PAIR] Fatal:', err.message);
             if (!responseSent && !res.headersSent) {
-                res.status(500).json({ code: 'Service Unavailable. Please try again.' });
+                res.status(500).json({ code: `Service Unavailable (${err.message}). Please try again.` });
                 responseSent = true;
             }
             await cleanUp();
