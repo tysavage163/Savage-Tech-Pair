@@ -77,19 +77,50 @@ router.get('/', async (req, res) => {
         }
     }
 
+    // Connection setups tried in order until WhatsApp keeps the socket open long enough to issue a code.
+    const FIXED_VERSION = [2, 3000, 1046498305]; // same pinned version the bot uses on normal boots
+    const profiles = [
+        { name: 'latest+ubuntu', version: 'latest', browser: () => Browsers.ubuntu('Chrome') },
+        { name: 'fixed+ubuntu',  version: FIXED_VERSION, browser: () => Browsers.ubuntu('Chrome') },
+        { name: 'fixed+mac',     version: FIXED_VERSION, browser: () => Browsers.macOS('Safari') },
+        { name: 'repo+mac',      version: 'repo', browser: () => Browsers.macOS('Safari') }
+    ];
+    let profileIdx = 0;
+    let codeIssued = false;
+    const failures = [];
+
+    async function resolveVersion(v) {
+        if (Array.isArray(v)) return v;
+        if (v === 'latest' && typeof fetchLatestWaWebVersion === 'function') {
+            try {
+                const l = await fetchLatestWaWebVersion({});
+                if (l && Array.isArray(l.version)) return l.version;
+            } catch (_) {}
+        }
+        try { return (await fetchLatestBaileysVersion()).version; } catch (_) { return FIXED_VERSION; }
+    }
+
+    async function nextProfile(reason) {
+        failures.push(`${profiles[profileIdx].name}: ${reason}`);
+        console.error('[PAIR] attempt failed ->', failures[failures.length - 1]);
+        try { connectionInstance?.ws?.close(); } catch (_) {}
+        profileIdx++;
+        if (profileIdx < profiles.length && !finished) {
+            await removeFile(sessionPath);
+            return start(false);
+        }
+        if (!responseSent && !res.headersSent) {
+            res.status(503).json({ code: `Service Unavailable (${failures.join(' | ')})` });
+            responseSent = true;
+        }
+        await cleanUp();
+    }
+
     async function start(isRestart = false) {
         if (finished) return;
-
-        // Use the live WhatsApp Web version (the GitHub json that fetchLatestBaileysVersion reads is often stale)
-        let version;
-        try {
-            if (process.env.PAIR_VERSION !== 'pinned' && typeof fetchLatestWaWebVersion === 'function') {
-                const latest = await fetchLatestWaWebVersion({});
-                if (latest && Array.isArray(latest.version)) version = latest.version;
-            }
-        } catch (_) {}
-        if (!version) ({ version } = await fetchLatestBaileysVersion());
-        console.log('[PAIR] using WA version', version.join('.'), '| browser', process.env.PAIR_BROWSER || 'ubuntu');
+        const profile = profiles[profileIdx];
+        const version = await resolveVersion(profile.version);
+        console.log('[PAIR] attempt', profile.name, 'WA version', version.join('.'));
 
         const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
 
@@ -102,8 +133,7 @@ router.get('/', async (req, res) => {
                 },
                 printQRInTerminal: false,
                 logger: pino({ level: 'fatal' }),
-                // Same identity the bot wizard uses for pairing codes. Override with PAIR_BROWSER=mac if ever needed.
-                browser: process.env.PAIR_BROWSER === 'mac' ? Browsers.macOS('Safari') : Browsers.ubuntu('Chrome'),
+                browser: profile.browser(),
                 syncFullHistory: false,
                 generateHighQualityLinkPreview: false,
                 getMessage: async () => undefined,
@@ -113,35 +143,37 @@ router.get('/', async (req, res) => {
                 retryRequestDelayMs: 2000
             });
             connectionInstance = sock;
+            let advanced = false;
+            const fail = async (reason) => {
+                if (advanced || finished || codeIssued) return;
+                advanced = true;
+                await nextProfile(reason);
+            };
 
             // Attach BEFORE requesting the code so the pairing keys are saved to disk
             sock.ev.on('creds.update', saveCreds);
 
-            // Ask for the code exactly once per request, only when the socket is ready (qr event).
-            // Re-requesting would silently invalidate the code already shown on the page.
+            // Ask for the code once per socket, only when it is ready (qr event).
             let codeRequested = isRestart || !!sock.authState.creds.registered;
             const requestCode = async () => {
-                if (codeRequested || finished) return;
+                if (codeRequested || finished || advanced) return;
                 codeRequested = true;
                 try {
                     await delay(500);
                     const code = await sock.requestPairingCode(cleanNum, generateRandomCode());
+                    codeIssued = true;
                     if (!responseSent && !res.headersSent) {
                         res.json({ code });
                         responseSent = true;
                     }
                 } catch (e) {
-                    console.error('[PAIR] requestPairingCode failed:', e.message, e.output?.statusCode || '');
-                    if (!responseSent && !res.headersSent) {
-                        res.status(500).json({ code: `Service Unavailable (${e.message}). Please try again.` });
-                        responseSent = true;
-                    }
-                    await cleanUp();
+                    await fail(`${e.message}${e.output?.statusCode ? ' ' + e.output.statusCode : ''}`);
                 }
             };
             if (!codeRequested) setTimeout(requestCode, 8000); // fallback if no qr event arrives
 
             sock.ev.on('connection.update', async (update) => {
+                if (sock !== connectionInstance) return; // stale socket from an earlier attempt
                 const { connection, lastDisconnect, qr } = update;
 
                 if (qr) requestCode();
@@ -226,18 +258,18 @@ router.get('/', async (req, res) => {
                     console.log('[PAIR] socket closed, status =', status, lastDisconnect?.error?.message || '');
                     if (sessionAlreadySent || finished) return;
 
-                    // 515 = WhatsApp asks for a restart right after a successful pairing: normal, reconnect with saved creds.
-                    // Any other drop: reconnect WITHOUT asking for a new code (keeps the one on screen valid), a few times at most.
+                    if (!codeIssued && !isRestart) {
+                        await fail(`closed ${status || lastDisconnect?.error?.message || 'unknown'}`);
+                        return;
+                    }
+
+                    // 515 = restart after successful pairing; other drops: reconnect WITHOUT a new code, a few times.
                     const canRetry = status !== DisconnectReason.loggedOut && status !== 401 && reconnects < 5;
                     if (canRetry) {
                         reconnects++;
                         await delay(status === DisconnectReason.restartRequired ? 500 : 3000);
                         start(true);
                     } else {
-                        if (!responseSent && !res.headersSent) {
-                            res.status(503).json({ code: 'Connection closed before a code was issued. Please try again.' });
-                            responseSent = true;
-                        }
                         await cleanUp();
                     }
                 }
@@ -261,4 +293,4 @@ router.get('/', async (req, res) => {
 });
 
 module.exports = router;
-                        
+                                 
