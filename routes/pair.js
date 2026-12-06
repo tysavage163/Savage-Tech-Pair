@@ -15,6 +15,7 @@ const {
     useMultiFileAuthState,
     delay,
     fetchLatestBaileysVersion,
+    fetchLatestWaWebVersion,
     makeCacheableSignalKeyStore,
     Browsers,
     DisconnectReason
@@ -51,6 +52,12 @@ router.get('/', async (req, res) => {
     if (!num) {
         return res.status(400).json({ code: 'Missing number parameter.' });
     }
+    const cleanNum = String(num).replace(/[^0-9]/g, '');
+    if (cleanNum.length < 7 || cleanNum.length > 15) {
+        return res.status(400).json({ code: 'Invalid phone number. Use country code, digits only.' });
+    }
+    let finished = false;
+    let reconnects = 0;
 
     const timeout = setTimeout(async () => {
         if (!responseSent) {
@@ -59,9 +66,10 @@ router.get('/', async (req, res) => {
         }
         try { if (connectionInstance?.ws) await connectionInstance.ws.close(); } catch (_) {}
         await cleanUp();
-    }, 120000);
+    }, 180000);
 
     async function cleanUp() {
+        finished = true;
         clearTimeout(timeout);
         if (!sessionCleanedUp) {
             sessionCleanedUp = true;
@@ -69,8 +77,19 @@ router.get('/', async (req, res) => {
         }
     }
 
-    async function start() {
-        const { version } = await fetchLatestBaileysVersion();
+    async function start(isRestart = false) {
+        if (finished) return;
+
+        // Use the live WhatsApp Web version (the GitHub json that fetchLatestBaileysVersion reads is often stale)
+        let version;
+        try {
+            if (typeof fetchLatestWaWebVersion === 'function') {
+                const latest = await fetchLatestWaWebVersion({});
+                if (latest && Array.isArray(latest.version)) version = latest.version;
+            }
+        } catch (_) {}
+        if (!version) ({ version } = await fetchLatestBaileysVersion());
+
         const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
 
         try {
@@ -82,7 +101,8 @@ router.get('/', async (req, res) => {
                 },
                 printQRInTerminal: false,
                 logger: pino({ level: 'fatal' }),
-                browser: Browsers.macOS('Safari'),
+                // Same identity the bot wizard uses for pairing codes. Override with PAIR_BROWSER=mac if ever needed.
+                browser: process.env.PAIR_BROWSER === 'mac' ? Browsers.macOS('Safari') : Browsers.ubuntu('Chrome'),
                 syncFullHistory: false,
                 generateHighQualityLinkPreview: false,
                 getMessage: async () => undefined,
@@ -93,20 +113,37 @@ router.get('/', async (req, res) => {
             });
             connectionInstance = sock;
 
-            if (!sock.authState.creds.registered) {
-                await delay(1500);
-                const cleanNum = num.replace(/[^0-9]/g, '');
-                const code = await sock.requestPairingCode(cleanNum, generateRandomCode());
-                if (!responseSent && !res.headersSent) {
-                    res.json({ code });
-                    responseSent = true;
-                }
-            }
-
+            // Attach BEFORE requesting the code so the pairing keys are saved to disk
             sock.ev.on('creds.update', saveCreds);
 
+            // Ask for the code exactly once per request, only when the socket is ready (qr event).
+            // Re-requesting would silently invalidate the code already shown on the page.
+            let codeRequested = isRestart || !!sock.authState.creds.registered;
+            const requestCode = async () => {
+                if (codeRequested || finished) return;
+                codeRequested = true;
+                try {
+                    await delay(500);
+                    const code = await sock.requestPairingCode(cleanNum, generateRandomCode());
+                    if (!responseSent && !res.headersSent) {
+                        res.json({ code });
+                        responseSent = true;
+                    }
+                } catch (e) {
+                    console.error('[PAIR] requestPairingCode failed:', e.message);
+                    if (!responseSent && !res.headersSent) {
+                        res.status(500).json({ code: 'Service Unavailable. Please try again.' });
+                        responseSent = true;
+                    }
+                    await cleanUp();
+                }
+            };
+            if (!codeRequested) setTimeout(requestCode, 8000); // fallback if no qr event arrives
+
             sock.ev.on('connection.update', async (update) => {
-                const { connection, lastDisconnect } = update;
+                const { connection, lastDisconnect, qr } = update;
+
+                if (qr) requestCode();
 
                 if (connection === 'open') {
                     if (sessionAlreadySent) return;
@@ -184,11 +221,21 @@ router.get('/', async (req, res) => {
                     }
 
                 } else if (connection === 'close') {
-                    const code = lastDisconnect?.error?.output?.statusCode;
-                    if (code !== DisconnectReason.loggedOut && code !== 401 && !sessionAlreadySent) {
-                        await delay(3000);
-                        start();
+                    const status = lastDisconnect?.error?.output?.statusCode;
+                    if (sessionAlreadySent || finished) return;
+
+                    // 515 = WhatsApp asks for a restart right after a successful pairing: normal, reconnect with saved creds.
+                    // Any other drop: reconnect WITHOUT asking for a new code (keeps the one on screen valid), a few times at most.
+                    const canRetry = status !== DisconnectReason.loggedOut && status !== 401 && reconnects < 5;
+                    if (canRetry) {
+                        reconnects++;
+                        await delay(status === DisconnectReason.restartRequired ? 500 : 3000);
+                        start(true);
                     } else {
+                        if (!responseSent && !res.headersSent) {
+                            res.status(503).json({ code: 'Connection closed before a code was issued. Please try again.' });
+                            responseSent = true;
+                        }
                         await cleanUp();
                     }
                 }
