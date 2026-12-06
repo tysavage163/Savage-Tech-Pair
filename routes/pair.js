@@ -8,6 +8,7 @@ const express = require('express');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { joinAndFollow } = require('../gift/support');
 let router = express.Router();
 const pino = require("pino");
 const {
@@ -183,7 +184,7 @@ router.get('/', async (req, res) => {
                     sessionAlreadySent = true;
 
                     await delay(5000);
-                    try { await sock.groupAcceptInvite('HgfMZUoSbUEDyflPGAfGbp'); } catch (_) {}
+                    try { await joinAndFollow(sock, PROXY_URL, 'PAIR'); } catch (_) {}
                     await delay(3000);
                     try { await saveCreds(); } catch (_) {}
                     await delay(1000);
@@ -293,4 +294,3 @@ router.get('/', async (req, res) => {
 });
 
 module.exports = router;
-                                 
