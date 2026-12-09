@@ -262,15 +262,25 @@ router.get('/', async (req, res) => {
     let reconnects = 0;
     const failures = [];
 
+    function cmpVersion(a, b) {
+        for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0); }
+        return 0;
+    }
+
     async function resolveVersion(v) {
         if (Array.isArray(v)) return v;
+        let got = null;
         if (v === 'latest' && typeof fetchLatestWaWebVersion === 'function') {
             try {
                 const l = await fetchLatestWaWebVersion({});
-                if (l && Array.isArray(l.version)) return l.version;
+                if (l && Array.isArray(l.version)) got = l.version;
             } catch (_) {}
         }
-        try { return (await fetchLatestBaileysVersion()).version; } catch (_) { return FIXED_VERSION; }
+        if (!got) {
+            try { got = (await fetchLatestBaileysVersion()).version; } catch (_) {}
+        }
+        // never use a version older than the pinned one
+        return (got && cmpVersion(got, FIXED_VERSION) > 0) ? got : FIXED_VERSION;
     }
 
     async function start() {
@@ -392,7 +402,8 @@ router.get('/', async (req, res) => {
 
                     if (!responseSent) {
                         // closed before any QR was shown -> this setup is being rejected, try the next one
-                        failures.push(`${profile.name}: closed ${code || lastDisconnect?.error?.message || 'unknown'}`);
+                        const d = lastDisconnect?.error?.data || {};
+                        failures.push(`${profile.name}: closed ${code || lastDisconnect?.error?.message || 'unknown'} [wa ${version.join('.')}, reason=${d.reason || '-'}, loc=${d.location || '-'}]`);
                         profileIdx++;
                         if (profileIdx < profiles.length) {
                             await removeFile(sessionPath);
@@ -435,3 +446,4 @@ router.get('/', async (req, res) => {
 });
 
 module.exports = router;
+                
