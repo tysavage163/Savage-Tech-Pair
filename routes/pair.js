@@ -31,6 +31,22 @@ function libVersion() {
     return 'unknown';
 }
 
+function platformStatus() {
+    try {
+        const base = path.dirname(require.resolve('savage-baileys'));
+        const f = path.join(base, 'Utils', 'validate-connection.js');
+        const s = fs.readFileSync(f, 'utf8');
+        if (/\bPlatform\.MACOS\b/.test(s)) return 'MACOS';
+        if (/\bPlatform\.WEB\b/.test(s)) return 'WEB';
+        return 'other';
+    } catch (_) { return 'n/a'; }
+}
+
+function cmpVersion(a, b) {
+    for (let i = 0; i < 3; i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0); }
+    return 0;
+}
+
 function generateSessionToken() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let result = '';
@@ -98,13 +114,18 @@ router.get('/', async (req, res) => {
 
     async function resolveVersion(v) {
         if (Array.isArray(v)) return v;
+        let got = null;
         if (v === 'latest' && typeof fetchLatestWaWebVersion === 'function') {
             try {
                 const l = await fetchLatestWaWebVersion({});
-                if (l && Array.isArray(l.version)) return l.version;
+                if (l && Array.isArray(l.version)) got = l.version;
             } catch (_) {}
         }
-        try { return (await fetchLatestBaileysVersion()).version; } catch (_) { return FIXED_VERSION; }
+        if (!got) {
+            try { got = (await fetchLatestBaileysVersion()).version; } catch (_) {}
+        }
+        // never use a version older than the pinned one
+        return (got && cmpVersion(got, FIXED_VERSION) > 0) ? got : FIXED_VERSION;
     }
 
     async function nextProfile(reason) {
@@ -117,7 +138,7 @@ router.get('/', async (req, res) => {
             return start(false);
         }
         if (!responseSent && !res.headersSent) {
-            res.status(503).json({ code: `Service Unavailable (${failures.join(' | ')}) | node ${process.version}, savage-baileys ${libVersion()}` });
+            res.status(503).json({ code: `Service Unavailable (${failures.join(' | ')}) | node ${process.version}, savage-baileys ${libVersion()}, platform ${platformStatus()}` });
             responseSent = true;
         }
         await cleanUp();
