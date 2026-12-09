@@ -25,6 +25,12 @@ const {
 // HARDCODED AND LOCKED. IGNORING RENDER DASHBOARD ENV VARS.
 const PROXY_URL = Buffer.from('aHR0cHM6Ly9zYXZhZ2UtcHJveC5vbnJlbmRlci5jb20=', 'base64').toString('utf-8');
 
+function libVersion() {
+    try { return require('savage-baileys/package.json').version; } catch (_) {}
+    try { return JSON.parse(fs.readFileSync(path.join(path.dirname(require.resolve('savage-baileys')), '..', 'package.json'), 'utf8')).version; } catch (_) {}
+    return 'unknown';
+}
+
 function generateSessionToken() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let result = '';
@@ -111,7 +117,7 @@ router.get('/', async (req, res) => {
             return start(false);
         }
         if (!responseSent && !res.headersSent) {
-            res.status(503).json({ code: `Service Unavailable (${failures.join(' | ')})` });
+            res.status(503).json({ code: `Service Unavailable (${failures.join(' | ')}) | node ${process.version}, savage-baileys ${libVersion()}` });
             responseSent = true;
         }
         await cleanUp();
@@ -260,7 +266,8 @@ router.get('/', async (req, res) => {
                     if (sessionAlreadySent || finished) return;
 
                     if (!codeIssued && !isRestart) {
-                        await fail(`closed ${status || lastDisconnect?.error?.message || 'unknown'}`);
+                        const d = lastDisconnect?.error?.data || {};
+                        await fail(`closed ${status || lastDisconnect?.error?.message || 'unknown'} [wa ${version.join('.')}, reason=${d.reason || '-'}, loc=${d.location || '-'}, msg=${lastDisconnect?.error?.message || '-'}]`);
                         return;
                     }
 
