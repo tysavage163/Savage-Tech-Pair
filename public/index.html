@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>SAVAGE TECH — WhatsApp Session Generator</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
+<link rel="shortcut icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0a0a0c">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -187,6 +192,9 @@ footer{border-top:1px solid var(--border);padding:36px 20px;text-align:center;}
 .ft-links{display:flex;justify-content:center;flex-wrap:wrap;gap:18px;margin-bottom:18px;}
 .ft-a{font-size:.78rem;color:var(--t2);text-decoration:none;}
 .ft-a:hover{color:var(--accent);}
+.dev-btn{display:inline-flex;align-items:center;gap:8px;margin-bottom:18px;padding:10px 22px;border:1px solid var(--accent);border-radius:999px;color:var(--accent);font-size:.82rem;font-weight:600;text-decoration:none;transition:background .2s,transform .1s;}
+.dev-btn:hover{background:rgba(255,0,127,0.15);}
+.dev-btn:active{transform:scale(.96);}
 .typing-text{font-family:'JetBrains Mono',monospace;font-size:0.9rem;color:var(--accent);margin-bottom:20px;min-height:30px;}
 </style>
 </head>
@@ -211,6 +219,7 @@ footer{border-top:1px solid var(--border);padding:36px 20px;text-align:center;}
     <a class="nav-a" href="https://github.com/tysavage163/Savage-Tech" target="_blank"><i class="fab fa-github"></i> GitHub</a>
     <a class="nav-a" href="/pair"><i class="fas fa-link"></i> Pair</a>
     <a class="nav-a" href="/qr"><i class="fas fa-qrcode"></i> QR</a>
+    <a class="nav-a" href="https://tysavage163.github.io/tysavage163/" target="_blank" rel="noopener noreferrer"><i class="fas fa-user-astronaut"></i> Developer</a>
     <a class="nav-btn" href="/pair"><i class="fas fa-bolt"></i> Get Session</a>
     <button class="hamburger" id="hamburger" onclick="toggleDrawer()"><span></span><span></span><span></span></button>
   </div>
@@ -226,6 +235,7 @@ footer{border-top:1px solid var(--border);padding:36px 20px;text-align:center;}
     <a class="drawer-link" href="/pair"><i class="fas fa-link"></i> Pairing Code</a>
     <a class="drawer-link" href="/qr"><i class="fas fa-qrcode"></i> QR Code</a>
     <a class="drawer-link" href="https://github.com/tysavage163/Savage-Tech" target="_blank"><i class="fab fa-github"></i> GitHub Repo</a>
+    <a class="drawer-link" href="https://tysavage163.github.io/tysavage163/" target="_blank" rel="noopener noreferrer"><i class="fas fa-user-astronaut"></i> About Developer</a>
   </div>
   <a class="drawer-cta" href="/pair"><i class="fas fa-bolt"></i> Get Session ID</a>
 </div>
@@ -285,10 +295,11 @@ footer{border-top:1px solid var(--border);padding:36px 20px;text-align:center;}
     <a class="ft-a" href="/qr">QR Code</a>
     <a class="ft-a" href="https://github.com/tysavage163/Savage-Tech">GitHub</a>
   </div>
-  <div class="ft-copy">© 2025 SAVAGE TECH · All Rights Reserved</div>
+  <div class="ft-copy">© <span id="yr">2026</span> SAVAGE TECH · All Rights Reserved</div>
 </footer>
 
 <script>
+document.getElementById('yr').textContent = new Date().getFullYear();
 const phrases = ["INITIALIZING SAVAGE TECH...", "SECURE CONNECTION...", "READY TO PAIR", "ENTER YOUR NUMBER"];
 let pIdx = 0, charIdx = 0, isDeleting = false;
 function typeEffect() {
