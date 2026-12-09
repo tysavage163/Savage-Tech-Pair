@@ -1,11 +1,12 @@
 {
   "name": "savage-session",
   "version": "1.0.0",
-  "description": "WhatsApp Session Generator — Savage Tech",
+  "description": "WhatsApp Session Generator \u2014 Savage Tech",
   "main": "./index.js",
   "type": "commonjs",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "postinstall": "node scripts/patch-baileys-platform.js"
   },
   "engines": {
     "node": ">=18.0.0",
