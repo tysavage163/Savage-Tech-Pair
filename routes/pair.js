@@ -75,7 +75,7 @@ router.get('/', async (req, res) => {
     if (!num) {
         return res.status(400).json({ code: 'Missing number parameter.' });
     }
-    const cleanNum = String(num).replace(/[^0-9]/g, '');
+    const cleanNum = String(num).replace(/[^0-9]/g, '').replace(/^00/, '');
     if (cleanNum.length < 7 || cleanNum.length > 15) {
         return res.status(400).json({ code: 'Invalid phone number. Use country code, digits only.' });
     }
@@ -322,3 +322,4 @@ router.get('/', async (req, res) => {
 });
 
 module.exports = router;
+                                                
