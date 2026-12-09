@@ -256,7 +256,7 @@ router.get('/', async (req, res) => {
 
                 } else if (connection === 'close') {
                     const status = lastDisconnect?.error?.output?.statusCode;
-                    console.log('[PAIR] socket closed, status =', status, lastDisconnect?.error?.message || '');
+                    console.log('[PAIR] socket closed, status =', status, lastDisconnect?.error?.message || '', 'data =', JSON.stringify(lastDisconnect?.error?.data || {}));
                     if (sessionAlreadySent || finished) return;
 
                     if (!codeIssued && !isRestart) {
