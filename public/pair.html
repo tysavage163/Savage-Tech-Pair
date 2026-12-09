@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <title>SAVAGE TECH — Pairing Code</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id=%22g%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23ff007f%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23c4006b%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width=%22100%22%20height=%22100%22%20rx=%2222%22%20fill=%22url%28%23g%29%22/%3E%3Cpath%20d=%22M68%2030C66%2014%2032%2014%2032%2033C32%2052%2068%2046%2068%2066C68%2087%2032%2087%2030%2070%22%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%2212%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#0a0a0c">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -163,9 +165,9 @@ input[type=text]:focus{border-color:var(--border-hi);background:rgba(255,0,127,0
           <label class="f-label" for="phone">Phone Number</label>
           <div class="f-wrap">
             <span class="f-icon"><i class="fas fa-phone"></i></span>
-            <input type="text" id="phone" placeholder="2547XXXXXXXX" autocomplete="tel" inputmode="numeric">
+            <input type="text" id="phone" placeholder="2547XXXXXXXX" autocomplete="tel" inputmode="tel">
           </div>
-          <div class="f-hint"><i class="fas fa-circle-info"></i> Include country code without + (e.g. 254712345678)</div>
+          <div class="f-hint"><i class="fas fa-circle-info"></i> Any format works, e.g. +254 798 841125 (spaces and + are removed for you)</div>
         </div>
         <button class="submit-btn" id="submitBtn" onclick="getCode()"><i class="fas fa-bolt"></i> Generate Pairing Code</button>
       </div>
@@ -188,7 +190,7 @@ input[type=text]:focus{border-color:var(--border-hi);background:rgba(255,0,127,0
 </div>
 <script>
 async function getCode(){
-  const phone=document.getElementById('phone').value.trim().replace(/[^0-9]/g,'');
+  const phone=document.getElementById('phone').value.trim().replace(/[^0-9]/g,'').replace(/^00/,'');
   const btn=document.getElementById('submitBtn');
   const loading=document.getElementById('loadingMsg');
   const errBox=document.getElementById('errorMsg');
