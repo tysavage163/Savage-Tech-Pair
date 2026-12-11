@@ -1,0 +1,56 @@
+'use strict';
+
+const { sendNativeFlow } = require('savage-btns');
+
+const BOT_REPO_URL = 'https://github.com/tysavage163/Savage-Tech';
+const BOT_ZIP_URL = 'https://github.com/tysavage163/Savage-Tech/archive/refs/heads/main.zip';
+const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/0029VbCuEBJEAKWOWVH3G21e';
+
+async function sendSessionCard(sock, jid, sessionId, options = {}) {
+    if (!sock || typeof sock.sendMessage !== 'function') {
+        throw new TypeError('A connected WhatsApp socket is required.');
+    }
+    if (typeof jid !== 'string' || !jid) {
+        throw new TypeError('A recipient JID is required.');
+    }
+    if (typeof sessionId !== 'string' || !sessionId) {
+        throw new TypeError('A session ID is required.');
+    }
+
+    const backupNote = options.tokenSaved
+        ? ''
+        : '\n\n⚠️ Backup storage was unavailable. Keep this full session ID safe.';
+
+    const body =
+        'SAVAGE TECH\n\n' +
+        'SESSION READY\n' +
+        'Your WhatsApp connection session has been generated successfully.\n\n' +
+        'SESSION ID\n' +
+        sessionId + '\n\n' +
+        'sessions by Spencer\n\n' +
+        'STATUS: Active and Working ✅\n' +
+        'USES: Unlimited\n' +
+        'EXPIRES: 31 days (inactivity)\n\n' +
+        '⚠️ Do NOT share this Session ID.' +
+        backupNote;
+
+    await sendNativeFlow(sock, jid, {
+        body,
+        footer: 'SAVAGE TECH NETWORK',
+        buttons: [
+            { type: 'cta_copy', text: 'COPY SESSION', code: sessionId },
+            { type: 'cta_url', text: 'VISIT BOT REPO', url: BOT_REPO_URL },
+            { type: 'cta_url', text: 'DOWNLOAD BOT ZIP', url: BOT_ZIP_URL }
+        ]
+    });
+
+    await sendNativeFlow(sock, jid, {
+        body: 'Stay connected with Savage Tech. Follow the official channel for updates.',
+        footer: 'sessions by Spencer',
+        buttons: [
+            { type: 'cta_url', text: 'JOIN WHATSAPP CHANNEL', url: WHATSAPP_CHANNEL_URL }
+        ]
+    });
+}
+
+module.exports = { sendSessionCard };
