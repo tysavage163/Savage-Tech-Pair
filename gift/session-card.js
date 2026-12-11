@@ -17,7 +17,7 @@ async function sendSessionCard(sock, jid, sessionId) {
     }
 
     await sendNativeFlow(sock, jid, {
-        body: 'SΛVΛGΞ TECH\\nSESSION READY ✓\\n\\n' + sessionId,
+        body: 'SΛVΛGΞ TECH\nSESSION READY ✓\n\n' + sessionId,
         footer: 'sessions by Spencer',
         buttons: [
             { type: 'cta_copy', text: 'COPY SESSION', code: sessionId },
