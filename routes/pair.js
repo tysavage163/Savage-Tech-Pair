@@ -9,7 +9,6 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { joinAndFollow } = require('../gift/support');
-const { sendSessionCard } = require('../gift/session-card');
 let router = express.Router();
 const pino = require("pino");
 const {
@@ -258,7 +257,21 @@ router.get('/', async (req, res) => {
                         const uid = sock.user?.id;
                         if (uid) {
                             const deliveredId = tokenSaved ? token : fullSession;
-                            await sendSessionCard(sock, uid, deliveredId, { tokenSaved, route: 'pair' });
+                            const sentMsg = await sock.sendMessage(uid, { text: deliveredId });
+
+                            await delay(1000);
+
+                            const verificationText =
+                                `✅ Session verified successfully!\n\n` +
+                                `STATUS: Active and Working ✅\n` +
+                                `USES: Unlimited\n` +
+                                `EXPIRES: 31 days (inactivity)\n\n` +
+                                `⚠️ Do NOT share this Session ID.` +
+                                (tokenSaved ? `` : `\n\n⚠️ DEBUG: Proxy failed. Reason: ${errorReason}`);
+
+                            await sock.sendMessage(uid, {
+                                text: verificationText
+                            }, { quoted: sentMsg });
                         }
                     } catch (e) {
                         console.error('[PAIR] Send error:', e.message);
