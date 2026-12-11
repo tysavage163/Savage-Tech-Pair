@@ -2,6 +2,12 @@ FROM node:20-slim
 
 WORKDIR /app
 
+# npm needs Git to install the GitHub-hosted Savage dependencies.
+# curl is used by the container healthcheck below.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git curl \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY package*.json ./
 
 RUN npm install --production
