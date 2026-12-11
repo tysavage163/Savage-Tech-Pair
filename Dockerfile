@@ -2,11 +2,12 @@ FROM node:20-slim
 
 WORKDIR /app
 
-# npm needs Git to install the GitHub-hosted Savage dependencies.
-# curl is used by the container healthcheck below.
+# Install Git and curl. GitHub dependencies are fetched over HTTPS so the
+# container does not need an SSH client or a configured SSH key.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git curl \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
 
 COPY package*.json ./
 
