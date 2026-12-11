@@ -22,7 +22,7 @@
     "pino": "*",
     "pino-pretty": "^13.0.0",
     "qrcode": "*",
-    "savage-btns": "https://codeload.github.com/tysavage163/savage-btns/tar.gz/8fb39321e9faa8f39091fd161e9d49811c5eeba8"
+    "savage-btns": "file:vendor/savage-btns"
   },
   "overrides": {
     "libsignal": "https://codeload.github.com/WhiskeySockets/libsignal-node/tar.gz/64345d0e30ca6adba46d76a90f9546270002fe7d"
