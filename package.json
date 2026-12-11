@@ -15,14 +15,17 @@
   "author": "Savage Tech",
   "license": "GPL-3.0",
   "dependencies": {
-    "savage-baileys": "git+https://github.com/tysavage163/savage-baileys.git#c7c4cce7fdae8182471a53d8f61f2debaf9979e7",
+    "savage-baileys": "https://codeload.github.com/tysavage163/savage-baileys/tar.gz/c7c4cce7fdae8182471a53d8f61f2debaf9979e7",
     "body-parser": "*",
     "express": "*",
     "gifted-btns": "*",
     "pino": "*",
     "pino-pretty": "^13.0.0",
     "qrcode": "*",
-    "savage-btns": "git+https://github.com/tysavage163/savage-btns.git#8fb39321e9faa8f39091fd161e9d49811c5eeba8"
+    "savage-btns": "https://codeload.github.com/tysavage163/savage-btns/tar.gz/8fb39321e9faa8f39091fd161e9d49811c5eeba8"
+  },
+  "overrides": {
+    "libsignal": "https://codeload.github.com/WhiskeySockets/libsignal-node/tar.gz/64345d0e30ca6adba46d76a90f9546270002fe7d"
   },
   "devDependencies": {
     "@replit/connectors-sdk": "^0.4.0"
