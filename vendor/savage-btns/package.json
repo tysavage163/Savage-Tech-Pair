@@ -1,0 +1,9 @@
+{
+  "name": "savage-btns",
+  "version": "1.0.2",
+  "description": "Vendored Savage Btns native WhatsApp interactive messaging toolkit.",
+  "main": "./dist/index.cjs",
+  "type": "commonjs",
+  "license": "MIT",
+  "author": "Spencer / Savage Tech Network"
+}
