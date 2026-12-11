@@ -1,7 +1,7 @@
 {
   "name": "savage-session",
   "version": "1.0.0",
-  "description": "WhatsApp Session Generator \u2014 Savage Tech",
+  "description": "WhatsApp Session Generator — Savage Tech",
   "main": "./index.js",
   "type": "commonjs",
   "scripts": {
@@ -9,7 +9,7 @@
     "postinstall": "node scripts/patch-baileys-platform.js"
   },
   "engines": {
-    "node": ">=18.0.0",
+    "node": ">=20.0.0",
     "npm": ">=8.0.0"
   },
   "author": "Savage Tech",
@@ -21,7 +21,8 @@
     "gifted-btns": "*",
     "pino": "*",
     "pino-pretty": "^13.0.0",
-    "qrcode": "*"
+    "qrcode": "*",
+    "savage-btns": "github:tysavage163/savage-btns#main"
   },
   "devDependencies": {
     "@replit/connectors-sdk": "^0.4.0"
