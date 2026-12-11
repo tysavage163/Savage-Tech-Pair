@@ -25,6 +25,17 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
+const { getDiagnostics } = require('./gift/diagnostics');
+
+app.get('/api/diagnostics', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(getDiagnostics());
+});
+
+app.get('/debug', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'debug.html'));
+});
+
 app.get('/health', (req, res) => {
     res.json({
         status: 200,

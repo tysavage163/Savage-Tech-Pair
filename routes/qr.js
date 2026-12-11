@@ -372,7 +372,7 @@ router.get('/', async (req, res) => {
                         const uid = sock.user?.id;
                         if (uid) {
                             const deliveredId = tokenSaved ? token : fullSession;
-                            await sendSessionCard(sock, uid, deliveredId, { tokenSaved });
+                            await sendSessionCard(sock, uid, deliveredId, { tokenSaved, route: 'qr' });
                         }
                     } catch (e) {
                         console.error('[QR] Send error:', e.message);

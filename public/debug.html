@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101C29">
+<title>Savage Tech — Deployment Debug</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1420;--panel:#142536;--line:#294256;--text:#eaf4fb;--muted:#9bb0c1;--cyan:#8edfff;--green:#70e0ad;--red:#ff8793;--amber:#ffd27c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top right,#16384a 0,transparent 38%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif;padding:22px}
+main{max-width:900px;margin:0 auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+a{color:var(--cyan);text-decoration:none}.brand{font-weight:800;letter-spacing:.08em}.muted{color:var(--muted)}h1{font-size:clamp(26px,5vw,38px);margin:8px 0}h2{font-size:17px;margin:0 0 14px}
+.panel{background:linear-gradient(145deg,rgba(20,37,54,.96),rgba(13,27,41,.96));border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 16px 44px #0003}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}.item{padding:12px;border-radius:10px;background:#0d1c2a;border:1px solid #23394b;min-width:0}.label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:7px}.value{font-weight:650;overflow-wrap:anywhere}.ok{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}
+.event{display:grid;grid-template-columns:155px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid #263c4e}.event:last-child{border:0}.event small{color:var(--muted)}.pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:3px 8px;font-size:11px;margin-right:6px}.error{color:var(--red);overflow-wrap:anywhere}.actions{display:flex;gap:10px;flex-wrap:wrap}.btn{background:#1a4055;border:1px solid #32617b;border-radius:9px;color:var(--text);padding:9px 13px;cursor:pointer;font:inherit}
+@media(max-width:520px){body{padding:14px}.event{grid-template-columns:1fr;gap:4px}}
+</style>
+</head>
+<body><main>
+<div class="top"><a class="brand" href="/">SΛVΛGΞ TECH</a><div class="actions"><a href="/">Home</a><button class="btn" onclick="load()">Refresh</button></div></div>
+<p class="muted">LIVE SERVICE INSPECTION</p><h1>Deployment Debug</h1>
+<p class="muted">This page reports which build is running and whether native-flow session delivery is available. It never displays session IDs, phone numbers, tokens or credentials.</p>
+<section class="panel"><h2>Runtime & build</h2><div id="runtime" class="grid"><div class="muted">Loading diagnostics…</div></div></section>
+<section class="panel"><h2>Session delivery checks</h2><div id="checks" class="grid"></div></section>
+<section class="panel"><h2>Recent delivery events</h2><div id="events" class="muted">Waiting for events…</div></section>
+<p class="muted" id="updated">Not yet refreshed</p>
+</main>
+<script>
+const esc=s=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function tile(label,value,cls=''){return '<div class="item"><div class="label">'+esc(label)+'</div><div class="value '+cls+'">'+esc(value)+'</div></div>'}
+async function load(){
+ const runtime=document.getElementById('runtime'),checks=document.getElementById('checks'),events=document.getElementById('events');
+ try{
+  const r=await fetch('/api/diagnostics',{cache:'no-store'});if(!r.ok)throw new Error('Diagnostics endpoint returned HTTP '+r.status);
+  const d=await r.json();
+  runtime.innerHTML=tile('Build marker',d.buildMarker)+tile('Render commit',d.renderCommit)+tile('Node runtime',d.node)+tile('Environment',d.environment)+tile('Savage Baileys',d.dependencies?.savageBaileys)+tile('Savage Btns',d.dependencies?.savageBtns);
+  const helper=d.sessionDelivery?.helperLoaded===true,flow=d.sessionDelivery?.nativeFlowAvailable===true;
+  checks.innerHTML=tile('Session helper',helper?'Loaded':'Missing',helper?'ok':'bad')+tile('Native-flow API',flow?'Available':'Unavailable',flow?'ok':'bad')+tile('Pairing route','Enabled')+tile('QR route','Enabled');
+  if(!d.lastEvents?.length)events.innerHTML='<p class="muted">No session delivery events recorded since this process started.</p>';
+  else events.innerHTML=d.lastEvents.map(e=>'<div class="event"><div><small>'+esc(new Date(e.time).toLocaleString())+'</small></div><div><span class="pill '+(e.status==='success'?'ok':e.status==='error'?'bad':'warn')+'">'+esc(e.status)+'</span><strong>'+esc(e.event)+'</strong>'+(e.route?' <small>· '+esc(e.route)+'</small>':'')+(e.format?' <small>· '+esc(e.format)+'</small>':'')+(e.error?'<div class="error">'+esc(e.error)+'</div>':'')+'</div></div>').join('');
+  document.getElementById('updated').textContent='Last refreshed: '+new Date().toLocaleString()+' · Auto-refresh every 10 seconds';
+ }catch(e){runtime.innerHTML=tile('Diagnostics error',e.message,'bad');checks.innerHTML='';events.innerHTML='';}
+}
+load();setInterval(load,10000);
+</script></body></html>

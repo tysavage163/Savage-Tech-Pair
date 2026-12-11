@@ -1,6 +1,7 @@
 'use strict';
 
 const { sendNativeFlow } = require('savage-btns');
+const { recordDiagnostic } = require('./diagnostics');
 
 const BOT_REPO_URL = 'https://github.com/tysavage163/Savage-Tech';
 const BOT_ZIP_URL = 'https://github.com/tysavage163/Savage-Tech/archive/refs/heads/main.zip';
@@ -21,6 +22,9 @@ async function sendSessionCard(sock, jid, sessionId, options = {}) {
         ? ''
         : '\n\n⚠️ Backup storage was unavailable. Keep this full session ID safe.';
 
+    const route = options.route === 'qr' ? 'qr' : 'pair';
+    recordDiagnostic('session_delivery_started', 'info', { route });
+
     const body =
         'SAVAGE TECH\n\n' +
         'SESSION READY\n' +
@@ -35,6 +39,7 @@ async function sendSessionCard(sock, jid, sessionId, options = {}) {
         backupNote;
 
     // Native-flow CTA messages support up to three actions per message.
+    try {
     await sendNativeFlow(sock, jid, {
         body,
         footer: 'SAVAGE TECH NETWORK',
@@ -45,6 +50,8 @@ async function sendSessionCard(sock, jid, sessionId, options = {}) {
         ]
     });
 
+    recordDiagnostic('session_card_sent', 'success', { route, format: 'native_flow' });
+
     // Keep the fourth action as a native URL button in its own compact message.
     await sendNativeFlow(sock, jid, {
         body: 'Stay connected with Savage Tech. Follow the official channel for updates.',
@@ -53,6 +60,14 @@ async function sendSessionCard(sock, jid, sessionId, options = {}) {
             { type: 'cta_url', text: 'JOIN WHATSAPP CHANNEL', url: WHATSAPP_CHANNEL_URL }
         ]
     });
+    recordDiagnostic('channel_action_sent', 'success', { route, format: 'native_flow' });
+    } catch (error) {
+        recordDiagnostic('session_card_failed', 'error', {
+            route,
+            error: String(error?.message || error).slice(0, 240)
+        });
+        throw error;
+    }
 }
 
 module.exports = { sendSessionCard };
