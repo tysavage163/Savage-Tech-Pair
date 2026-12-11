@@ -3,7 +3,7 @@ services:
     name: savage-session
     env: node
     plan: free
-    buildCommand: npm install
+    buildCommand: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/" && git config --global --add url."https://github.com/".insteadOf "git@github.com:" && npm install
     startCommand: node index.js
     healthCheckPath: /health
     envVars:
