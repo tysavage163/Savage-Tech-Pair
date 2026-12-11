@@ -10,6 +10,8 @@ RUN apt-get update \
     && git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
 
 COPY package*.json ./
+# The postinstall hook runs during npm install, so its script must be present first.
+COPY scripts/ ./scripts/
 
 RUN npm install --production
 
