@@ -1,0 +1,4 @@
+Vendored from tysavage163/savage-btns
+Upstream commit: 8fb39321e9faa8f39091fd161e9d49811c5eeba8
+Package version: 1.0.2
+License: MIT
