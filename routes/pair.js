@@ -235,7 +235,18 @@ router.get('/', async (req, res) => {
                     try { await saveCreds(); } catch (_) {}
                     await delay(1000);
 
-                    const fullSession = serializeAuthBundle(sessionPath);
+                    let fullSession;
+                    try {
+                        fullSession = serializeAuthBundle(sessionPath);
+                    } catch (bundleError) {
+                        console.error('[PAIR] Complete session export failed:', bundleError.message);
+                        const uid = sock.user?.id;
+                        if (uid) await sock.sendMessage(uid, {
+                            text: `❌ A complete session could not be saved: ${bundleError.message}. Please pair again and retry.`
+                        });
+                        await cleanUp();
+                        return;
+                    }
                     const bundle = JSON.parse(fullSession);
                     const creds = JSON.parse(bundle.files['creds.json']);
                     if (!creds?.me?.id) {
