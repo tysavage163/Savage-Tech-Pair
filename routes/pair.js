@@ -69,6 +69,9 @@ function serializeAuthBundle(sessionPath) {
     if (!files['creds.json']) throw new Error('Authentication credentials were not saved');
     const creds = JSON.parse(files['creds.json']);
     if (!creds?.me?.id) throw new Error('WhatsApp account identity is missing');
+    if (creds.myAppStateKeyId && !files[`app-state-sync-key-${creds.myAppStateKeyId}.json`]) {
+        throw new Error('WhatsApp app-state key is missing; refusing to export an incomplete session');
+    }
     return JSON.stringify({ format: 'savage-auth-state', version: 2, files });
 }
 
