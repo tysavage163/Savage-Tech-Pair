@@ -4,6 +4,7 @@ const {
     generateRandomCode
 } = require('../gift');
 const zlib = require('zlib');
+const crypto = require('crypto');
 const express = require('express');
 const fs = require('fs');
 const os = require('os');
@@ -51,10 +52,24 @@ function cmpVersion(a, b) {
 function generateSessionToken() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let result = '';
-    for (let i = 0; i < 9; i++) {
-        result += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
+    for (const byte of crypto.randomBytes(12)) result += chars[byte & 31];
     return 'Savage~' + result;
+}
+
+function serializeAuthBundle(sessionPath) {
+    const files = {};
+    for (const name of fs.readdirSync(sessionPath)) {
+        if (!name.endsWith('.json') || name.startsWith('.')) continue;
+        const fullPath = path.join(sessionPath, name);
+        if (!fs.statSync(fullPath).isFile()) continue;
+        const contents = fs.readFileSync(fullPath, 'utf8');
+        JSON.parse(contents);
+        files[name] = contents;
+    }
+    if (!files['creds.json']) throw new Error('Authentication credentials were not saved');
+    const creds = JSON.parse(files['creds.json']);
+    if (!creds?.me?.id) throw new Error('WhatsApp account identity is missing');
+    return JSON.stringify({ format: 'savage-auth-state', version: 2, files });
 }
 
 const getSessionDir = () => {
@@ -217,15 +232,15 @@ router.get('/', async (req, res) => {
                     try { await saveCreds(); } catch (_) {}
                     await delay(1000);
 
-                    const credsJson = JSON.stringify(state.creds);
-                    if (!credsJson || credsJson.length < 50) {
+                    const fullSession = serializeAuthBundle(sessionPath);
+                    const bundle = JSON.parse(fullSession);
+                    const creds = JSON.parse(bundle.files['creds.json']);
+                    if (!creds?.me?.id) {
                         await cleanUp();
                         return;
                     }
 
                     try {
-                        const compressed = zlib.gzipSync(Buffer.from(credsJson)).toString('base64');
-                        const fullSession = `Savage~${compressed}`;
                         const botId = sock.user?.id?.split(':')[0]?.split('@')[0];
                         const token = generateSessionToken();
 
@@ -257,8 +272,13 @@ router.get('/', async (req, res) => {
 
                         const uid = sock.user?.id;
                         if (uid) {
-                            const deliveredId = tokenSaved ? token : fullSession;
-                            await sendSessionCard(sock, uid, deliveredId, { tokenSaved });
+                            if (tokenSaved) {
+                                await sendSessionCard(sock, uid, token, { tokenSaved: true });
+                            } else {
+                                await sock.sendMessage(uid, {
+                                    text: `❌ Your session could not be saved to the secure session vault. Please retry pairing. ${errorReason ? `Reason: ${errorReason}` : ''}`
+                                });
+                            }
                         }
                     } catch (e) {
                         console.error('[PAIR] Send error:', e.message);
